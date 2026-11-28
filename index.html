@@ -640,11 +640,53 @@ function renderTimer(){
 
 let finishing = false;
 
-$("activeSkill").onchange = () => {
-  if (timer && timer.status !== "running") {
-    timer.skillId = $("activeSkill").value;
+
+$("activeSkill").onchange = async () => {
+  if (!timer || !state) return;
+
+  const selectedSkillId = $("activeSkill").value;
+
+  if (!selectedSkillId || selectedSkillId === timer.skillId) {
+    return;
+  }
+
+  if (timer.status === "running") {
+    $("activeSkill").value = timer.skillId;
+    toast(
+      "Pause timer first",
+      "Pause your current session before switching skills."
+    );
+    return;
+  }
+
+  try {
+    clearInterval(ticker);
+    stopAlarm();
+
+    const result = await rpc("resetTimerServer");
+
+    timer = {
+      ...result.timer,
+      skillId: selectedSkillId,
+      type: "focus",
+      status: "idle",
+      remaining: state.settings.focus * 60,
+      endAt: null
+    };
+
+    renderTimer();
+
+    toast(
+      "SKILL SWITCHED",
+      skill(selectedSkillId).name + " selected. Timer reset!"
+    );
+
+  } catch (error) {
+    fail(error);
+    $("activeSkill").value = timer.skillId;
   }
 };
+
 
 function runTicker() {
   clearInterval(ticker);
