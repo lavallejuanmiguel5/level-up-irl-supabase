@@ -624,6 +624,7 @@ function renderTimer(){
  const left=remaining();
  const text=String(Math.floor(left/60)).padStart(2,"0")+":"+String(left%60).padStart(2,"0");
  $("time").textContent=text;$("time2").textContent=text;
+ updateLevelUpFloatingTimer();
  $("timerStatus").textContent=timer.type.toUpperCase()+" SESSION";
  $("timerCaption").textContent=timer.status==="running"?"STAY FOCUSED":timer.status==="paused"?"PAUSED":"READY";
  $("ring").style.strokeDashoffset=RING*(1-left/duration);
@@ -1082,6 +1083,346 @@ async function manualSync(){
  }catch(e){fail(e)}
 }
 
+
+/* ==========================================
+   LEVEL UP: IRL — FLOATING MINI TIMER
+   Chrome on macOS
+========================================== */
+
+let levelUpPiP = null;
+let levelUpPiPMode = "expanded";
+
+function floatingTimerStyles() {
+  return `
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 12px;
+      background: #090a12;
+      color: #f5f5ff;
+      font-family: Arial, sans-serif;
+      user-select: none;
+    }
+
+    .lu-widget {
+      width: 100%;
+      background: #171827;
+      border: 1px solid #343449;
+      border-radius: 15px;
+      padding: 13px;
+      box-shadow: 0 8px 25px #0008;
+    }
+
+    .lu-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      cursor: grab;
+      color: #b99aff;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .lu-header:active {
+      cursor: grabbing;
+    }
+
+    .lu-time {
+      text-align: center;
+      font-size: 48px;
+      font-weight: 800;
+      letter-spacing: -2px;
+      color: #a78bfa;
+      margin: 8px 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lu-skill {
+      text-align: center;
+      color: #aaaac0;
+      font-size: 11px;
+      margin-bottom: 15px;
+    }
+
+    .lu-controls {
+      display: flex;
+      justify-content: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .lu-button {
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: white;
+      background: #292a3d;
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .lu-button.primary {
+      background: #9565f5;
+    }
+
+    .lu-button:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+    }
+
+    .lu-button:hover:not(:disabled) {
+      filter: brightness(1.2);
+    }
+
+    .lu-mini {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .lu-mini-time {
+      color: #a78bfa;
+      font-size: 27px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lu-mini-label {
+      font-size: 9px;
+      color: #b99aff;
+      font-weight: 800;
+      margin-bottom: 3px;
+    }
+
+    .lu-hidden {
+      display: none !important;
+    }
+  `;
+}
+
+function installFloatingTimerLauncher() {
+  if (document.getElementById("levelUpFloatingButton")) return;
+
+  const button = document.createElement("button");
+
+  button.id = "levelUpFloatingButton";
+  button.type = "button";
+  button.textContent = "⧉ FLOATING TIMER";
+
+  Object.assign(button.style, {
+    position: "fixed",
+    right: "22px",
+    bottom: "22px",
+    zIndex: "99999",
+    padding: "13px 18px",
+    border: "1px solid #a78bfa",
+    borderRadius: "12px",
+    background: "#211b38",
+    color: "#ffffff",
+    fontWeight: "800",
+    fontSize: "12px",
+    cursor: "pointer",
+    boxShadow: "0 5px 25px #0008"
+  });
+
+  button.addEventListener("click", openLevelUpFloatingTimer);
+
+  document.body.appendChild(button);
+}
+
+async function openLevelUpFloatingTimer() {
+  if (!("documentPictureInPicture" in window)) {
+    toast(
+      "Unsupported browser",
+      "Please use an updated version of Google Chrome."
+    );
+    return;
+  }
+
+  if (levelUpPiP && !levelUpPiP.closed) {
+    levelUpPiP.focus();
+    return;
+  }
+
+  try {
+    levelUpPiP = await window.documentPictureInPicture.requestWindow({
+      width: 340,
+      height: 225
+    });
+
+    levelUpPiPMode = "expanded";
+
+    const doc = levelUpPiP.document;
+
+    doc.head.innerHTML = `
+      <title>LEVEL UP: IRL Timer</title>
+      <style>${floatingTimerStyles()}</style>
+    `;
+
+    doc.body.innerHTML = `
+      <div class="lu-widget">
+
+        <div id="luExpanded">
+
+          <div class="lu-header">
+            <span>⚔ LEVEL UP: IRL</span>
+            <button class="lu-button" id="luMinimize">
+              MINIMIZE −
+            </button>
+          </div>
+
+          <div class="lu-time" id="luTime">30:00</div>
+
+          <div class="lu-skill" id="luSkill">
+            FOCUS SESSION
+          </div>
+
+          <div class="lu-controls">
+            <button class="lu-button primary" id="luStart">
+              START
+            </button>
+
+            <button class="lu-button" id="luPause">
+              PAUSE
+            </button>
+
+            <button class="lu-button" id="luReset">
+              RESET
+            </button>
+          </div>
+
+        </div>
+
+        <div id="luMinimized" class="lu-mini lu-hidden">
+
+          <div>
+            <div class="lu-mini-label">⚔ LEVEL UP</div>
+            <div class="lu-mini-time" id="luMiniTime">30:00</div>
+          </div>
+
+          <button class="lu-button primary" id="luRestore">
+            EXPAND ↗
+          </button>
+
+        </div>
+
+      </div>
+    `;
+
+    // MINIMIZE
+    doc.getElementById("luMinimize").onclick = () => {
+      levelUpPiPMode = "minimized";
+
+      doc.getElementById("luExpanded")
+        .classList.add("lu-hidden");
+
+      doc.getElementById("luMinimized")
+        .classList.remove("lu-hidden");
+
+      levelUpPiP.resizeTo(260, 115);
+      updateLevelUpFloatingTimer();
+    };
+
+    // RESTORE
+    doc.getElementById("luRestore").onclick = () => {
+      levelUpPiPMode = "expanded";
+
+      doc.getElementById("luMinimized")
+        .classList.add("lu-hidden");
+
+      doc.getElementById("luExpanded")
+        .classList.remove("lu-hidden");
+
+      levelUpPiP.resizeTo(340, 225);
+      updateLevelUpFloatingTimer();
+    };
+
+    // CONNECT TO EXISTING APP TIMER
+    doc.getElementById("luStart").onclick = () => {
+      startTimer();
+    };
+
+    doc.getElementById("luPause").onclick = () => {
+      pauseTimer();
+    };
+
+    doc.getElementById("luReset").onclick = () => {
+      resetTimer();
+    };
+
+    levelUpPiP.addEventListener("pagehide", () => {
+      levelUpPiP = null;
+      levelUpPiPMode = "expanded";
+    });
+
+    updateLevelUpFloatingTimer();
+
+  } catch (error) {
+    console.error("Floating timer error:", error);
+
+    toast(
+      "Floating timer unavailable",
+      error.message || "Chrome could not open the floating window."
+    );
+  }
+}
+
+function updateLevelUpFloatingTimer() {
+  if (!levelUpPiP || levelUpPiP.closed || !timer || !state) {
+    return;
+  }
+
+  const doc = levelUpPiP.document;
+
+  const seconds = remaining();
+
+  const display =
+    String(Math.floor(seconds / 60)).padStart(2, "0") +
+    ":" +
+    String(seconds % 60).padStart(2, "0");
+
+  const activeSkill = skill(timer.skillId);
+
+  const timeElement = doc.getElementById("luTime");
+  const miniTimeElement = doc.getElementById("luMiniTime");
+  const skillElement = doc.getElementById("luSkill");
+
+  if (timeElement) timeElement.textContent = display;
+
+  if (miniTimeElement) miniTimeElement.textContent = display;
+
+  if (skillElement) {
+    skillElement.textContent =
+      timer.type.toUpperCase() +
+      " · " +
+      (activeSkill?.name || "Select a skill");
+  }
+
+  const startButton = doc.getElementById("luStart");
+  const pauseButton = doc.getElementById("luPause");
+
+  if (startButton) {
+    startButton.textContent =
+      timer.status === "running" ? "RUNNING" : "START / RESUME";
+
+    startButton.disabled = timer.status === "running";
+  }
+
+  if (pauseButton) {
+    pauseButton.disabled = timer.status !== "running";
+  }
+}
+
+// CREATE FLOATING TIMER LAUNCH BUTTON
+installFloatingTimerLauncher();
+ 
 /* ---------- HISTORY ---------- */
 
 function renderHistory(){
