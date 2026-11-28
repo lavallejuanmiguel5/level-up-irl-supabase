@@ -1092,15 +1092,22 @@ async function manualSync(){
 let levelUpPiP = null;
 let levelUpPiPMode = "expanded";
 
+
 function floatingTimerStyles() {
   return `
     * {
       box-sizing: border-box;
     }
 
-    body {
+    html, body {
+      width: 100%;
+      height: 100%;
       margin: 0;
-      padding: 12px;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    body {
       background: #090a12;
       color: #f5f5ff;
       font-family: Arial, sans-serif;
@@ -1109,36 +1116,39 @@ function floatingTimerStyles() {
 
     .lu-widget {
       width: 100%;
+      height: 100%;
+      overflow: hidden;
       background: #171827;
       border: 1px solid #343449;
       border-radius: 15px;
-      padding: 13px;
-      box-shadow: 0 8px 25px #0008;
+      padding: 9px 12px;
+      box-shadow: 0 4px 15px #0005;
     }
 
     .lu-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 12px;
-      cursor: grab;
+      margin-bottom: 7px;
+      cursor: default;
       color: #b99aff;
       font-size: 11px;
       font-weight: 800;
       letter-spacing: 1px;
     }
 
-    .lu-header:active {
-      cursor: grabbing;
+    .lu-header button {
+      padding: 8px 12px;
     }
 
     .lu-time {
       text-align: center;
-      font-size: 48px;
+      font-size: 46px;
+      line-height: 1.1;
       font-weight: 800;
       letter-spacing: -2px;
       color: #a78bfa;
-      margin: 8px 0;
+      margin: 5px 0;
       font-variant-numeric: tabular-nums;
     }
 
@@ -1146,14 +1156,14 @@ function floatingTimerStyles() {
       text-align: center;
       color: #aaaac0;
       font-size: 11px;
-      margin-bottom: 15px;
+      margin-bottom: 11px;
     }
 
     .lu-controls {
       display: flex;
       justify-content: center;
       gap: 7px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
     }
 
     .lu-button {
@@ -1165,6 +1175,7 @@ function floatingTimerStyles() {
       cursor: pointer;
       font-size: 10px;
       font-weight: 800;
+      white-space: nowrap;
     }
 
     .lu-button.primary {
