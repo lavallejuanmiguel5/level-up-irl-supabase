@@ -16,6 +16,48 @@
 body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
 button,input,select{font:inherit}
 button{cursor:pointer}
+#bootScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 99998;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: #0b0c12;
+  color: #f4f3fb;
+  font-family: Arial, sans-serif;
+}
+
+#bootScreen .boot-logo {
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 3px;
+}
+
+#bootScreen .boot-logo span {
+  color: #9874ff;
+}
+
+#bootScreen .boot-message {
+  color: #9295a9;
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+
+#bootScreen .boot-spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid #2b2e40;
+  border-top-color: #9874ff;
+  border-radius: 50%;
+  animation: bootSpin 0.8s linear infinite;
+}
+
+@keyframes bootSpin {
+  to { transform: rotate(360deg); }
+}
 .app{
  display:flex;
  min-height:100vh;
@@ -126,6 +168,11 @@ th{color:var(--muted)}
 </style>
 </head>
 <body>
+<div id="bootScreen">
+  <div class="boot-logo">LEVEL <span>UP</span></div>
+  <div class="boot-spinner"></div>
+  <div class="boot-message">LOADING YOUR WORLD...</div>
+</div>
 <div class="app">
 <aside class="sidebar" id="sidebar">
  <div class="logo">LEVEL<span>UP</span><small>YOUR LIFE IS THE GAME</small></div>
@@ -1960,6 +2007,9 @@ async function boot() {
   const savedPage = localStorage.getItem("levelUpLastPage");
 
   showPage(savedPage || "dashboard", false);
+
+  document.getElementById("bootScreen").style.display = "none";
+  document.querySelector(".app").style.visibility = "visible";
  
   document.querySelector(".app").style.visibility = "visible";
 
