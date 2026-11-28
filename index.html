@@ -288,8 +288,19 @@ th{color:var(--muted)}
 <div class="modal" id="modal"><div class="modal-box" id="modalBox"></div></div>
 <div id="toastHost"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
+
+const SUPABASE_URL = "https://ddugqhsiydjwctqklkbq.supabase.co";
+
+// Replace this placeholder with your Supabase Publishable key.
+const SUPABASE_PUBLISHABLE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY
+);
 
 let state=null;
 let timer=null;
@@ -298,13 +309,131 @@ let activePage="dashboard";
 const $=id=>document.getElementById(id);
 const RING=678.58;
 
-function rpc(name,...args){
- return new Promise((resolve,reject)=>{
-  google.script.run
-   .withSuccessHandler(resolve)
-   .withFailureHandler(reject)[name](...args);
- });
+
+
+
+async function rpc(name, ...args) {
+  const actionMap = {
+    getState: "getStateForClient",
+    getStateForClient: "getStateForClient",
+    startTimerServer: "startTimerServer",
+    pauseTimerServer: "pauseTimerServer",
+    resetTimerServer: "resetTimerServer",
+    completeFocus: "completeFocus",
+    completeBreakServer: "completeBreakServer",
+    saveSkill: "saveSkill",
+    archiveSkill: "archiveSkill",
+    saveTitles: "saveTitles",
+    createQuest: "createQuest",
+    completeQuest: "completeQuest",
+    claimQuest: "claimQuest",
+    deleteQuest: "deleteQuest",
+    saveProfile: "saveProfile",
+    saveSettings: "saveSettings",
+    manualSync: "getStateForClient"
+  };
+
+  const action = actionMap[name];
+
+  if (!action) {
+    throw new Error("Unsupported app action: " + name);
+  }
+
+  const payload = { action };
+
+  switch (name) {
+    case "startTimerServer":
+      payload.skillId = args[0] || null;
+      break;
+
+    case "saveSkill":
+      Object.assign(payload, args[0] || {});
+      break;
+
+    case "archiveSkill":
+      payload.skillId = args[0];
+      break;
+
+    case "saveTitles":
+      payload.skillId = args[0];
+      payload.titles = args[1];
+      break;
+
+    case "createQuest":
+      payload.payload = args[0] || {};
+      break;
+
+    case "completeQuest":
+    case "claimQuest":
+    case "deleteQuest":
+      payload.questId = args[0];
+      break;
+
+    case "saveProfile":
+    case "saveSettings":
+      payload.payload = args[0] || {};
+      break;
+  }
+
+  const { data, error } =
+    await supabaseClient.functions.invoke(
+      "level-up-api",
+      { body: payload }
+    );
+
+  if (error) {
+    throw new Error(data?.error || error.message);
+  }
+
+  if (data?.error) {
+    throw new Error(data.error);
+  }
+
+  if (
+    name === "getState" ||
+    name === "getStateForClient" ||
+    name === "manualSync"
+  ) {
+    return data;
+  }
+
+  if (
+    name === "startTimerServer" ||
+    name === "pauseTimerServer" ||
+    name === "resetTimerServer"
+  ) {
+    return data;
+  }
+
+  const {
+    data: refreshed,
+    error: refreshError
+  } = await supabaseClient.functions.invoke(
+    "level-up-api",
+    { body: { action: "getStateForClient" } }
+  );
+
+  if (refreshError) {
+    throw new Error(
+      refreshed?.error || refreshError.message
+    );
+  }
+
+  if (refreshed?.error) {
+    throw new Error(refreshed.error);
+  }
+
+  if (
+    name === "completeFocus" ||
+    name === "completeBreakServer"
+  ) {
+    return { ...data, state: refreshed };
+  }
+
+  return refreshed;
 }
+
+
 function fail(e){
  const message=e&&e.message?e.message:String(e);
  toast("Synchronization error",message);
@@ -968,37 +1097,301 @@ function openModal(html){$("modalBox").innerHTML=html;$("modal").classList.add("
 function closeModal(){$("modal").classList.remove("open")}
 $("modal").onclick=e=>{if(e.target===$("modal"))closeModal()};
 
-/* ---------- BOOT ---------- */
 
+/* ---------- AUTHENTICATION & BOOT ---------- */
+
+function showAuthScreen() {
+  let panel = document.getElementById("authScreen");
+
+  if (!panel) {
+    panel = document.createElement("div");
+    panel.id = "authScreen";
+
+    panel.style.cssText = `
+      position:fixed;
+      inset:0;
+      z-index:99999;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:20px;
+      background:#090a12;
+      color:#f5f5ff;
+      font-family:inherit;
+    `;
+
+    panel.innerHTML = `
+      <div style="
+        width:100%;
+        max-width:420px;
+        padding:32px;
+        border:1px solid #35314f;
+        border-radius:20px;
+        background:#151522;
+        box-shadow:0 20px 70px #0008;
+      ">
+        <h1 style="text-align:center;color:#a78bfa;margin:0 0 8px">
+          LEVEL UP: IRL
+        </h1>
+
+        <p style="text-align:center;color:#aaa;margin-bottom:28px">
+          Your real life. Your next level.
+        </p>
+
+        <div id="authMessage" style="
+          display:none;
+          padding:12px;
+          margin-bottom:16px;
+          border-radius:8px;
+          background:#25243a;
+          color:#ddd;
+          font-size:13px;
+        "></div>
+
+        <form id="authForm">
+          <label style="display:block;margin-bottom:7px">EMAIL</label>
+          <input
+            id="authEmail"
+            type="email"
+            required
+            autocomplete="email"
+            placeholder="you@example.com"
+            style="
+              box-sizing:border-box;
+              width:100%;
+              padding:13px;
+              margin-bottom:17px;
+              border-radius:9px;
+              border:1px solid #46415f;
+              background:#0e0e19;
+              color:white;
+            "
+          >
+
+          <label style="display:block;margin-bottom:7px">PASSWORD</label>
+          <input
+            id="authPassword"
+            type="password"
+            required
+            minlength="6"
+            autocomplete="current-password"
+            placeholder="At least 6 characters"
+            style="
+              box-sizing:border-box;
+              width:100%;
+              padding:13px;
+              margin-bottom:20px;
+              border-radius:9px;
+              border:1px solid #46415f;
+              background:#0e0e19;
+              color:white;
+            "
+          >
+
+          <button
+            id="authSubmit"
+            type="submit"
+            style="
+              width:100%;
+              padding:14px;
+              border:0;
+              border-radius:9px;
+              background:#8b5cf6;
+              color:white;
+              font-weight:bold;
+              cursor:pointer;
+            "
+          >SIGN IN</button>
+        </form>
+
+        <button
+          id="authToggle"
+          type="button"
+          style="
+            display:block;
+            width:100%;
+            margin-top:18px;
+            padding:10px;
+            border:0;
+            background:transparent;
+            color:#b9a4ff;
+            cursor:pointer;
+          "
+        >New player? Create an account</button>
+      </div>
+    `;
+
+    document.body.appendChild(panel);
+  }
+
+  panel.style.display = "flex";
+
+  let mode = "signin";
+
+  const form = document.getElementById("authForm");
+  const toggle = document.getElementById("authToggle");
+  const submit = document.getElementById("authSubmit");
+  const message = document.getElementById("authMessage");
+
+  function showMessage(text) {
+    message.textContent = text;
+    message.style.display = "block";
+  }
+
+  toggle.onclick = () => {
+    mode = mode === "signin" ? "signup" : "signin";
+
+    submit.textContent =
+      mode === "signin" ? "SIGN IN" : "CREATE ACCOUNT";
+
+    toggle.textContent =
+      mode === "signin"
+        ? "New player? Create an account"
+        : "Already registered? Sign in";
+
+    document.getElementById("authPassword").autocomplete =
+      mode === "signin" ? "current-password" : "new-password";
+
+    message.style.display = "none";
+  };
+
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+
+    const email = document.getElementById("authEmail").value.trim();
+    const password = document.getElementById("authPassword").value;
+
+    submit.disabled = true;
+    submit.textContent = "PLEASE WAIT...";
+
+    try {
+      if (mode === "signup") {
+        const { data, error } = await supabaseClient.auth.signUp({
+          email,
+          password,
+        });
+
+        if (error) throw error;
+
+        if (data.session) {
+          await boot();
+        } else {
+          showMessage(
+            "Account created! Check your email for the confirmation link, then return here to sign in."
+          );
+        }
+      } else {
+        const { error } = await supabaseClient.auth.signInWithPassword({
+          email,
+          password,
+        });
+
+        if (error) throw error;
+
+        await boot();
+      }
+    } catch (error) {
+      showMessage(error.message || "Authentication failed.");
+    } finally {
+      submit.disabled = false;
+      submit.textContent =
+        mode === "signin" ? "SIGN IN" : "CREATE ACCOUNT";
+    }
+  };
+}
 
 async function boot() {
   $("headerDate").textContent = new Date().toLocaleDateString();
 
-  try {
-    await refresh();
+  const {
+    data: { session },
+    error,
+  } = await supabaseClient.auth.getSession();
 
-    if (!state) return;
+  if (error) throw error;
 
-    const years = new Set([
-      new Date().getFullYear(),
-      ...state.sessions.map(s => Number(s.date.slice(0, 4)))
-    ]);
-
-    $("year").innerHTML = [...years]
-      .sort((a, b) => b - a)
-      .map(y => `<option>${y}</option>`)
-      .join("");
-
-    $("year").value = new Date().getFullYear();
-
-    renderAll();
-
-  } catch (e) {
-    fail(e);
+  if (!session) {
+    showAuthScreen();
+    return;
   }
+
+  const authScreen = document.getElementById("authScreen");
+
+  if (authScreen) {
+    authScreen.style.display = "none";
+  }
+
+  await refresh();
+  
+  // Add account logout control.
+  let logoutButton = document.getElementById("levelUpLogout");
+
+  if (!logoutButton) {
+    logoutButton = document.createElement("button");
+    logoutButton.id = "levelUpLogout";
+    logoutButton.textContent = "SIGN OUT";
+
+    logoutButton.style.cssText = `
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 9999;
+      padding: 9px 14px;
+      border: 1px solid #554b78;
+      border-radius: 8px;
+      background: #201b32;
+      color: #ddd0ff;
+      font-weight: bold;
+      cursor: pointer;
+    `;
+
+    document.body.appendChild(logoutButton);
+
+    logoutButton.addEventListener("click", async () => {
+      logoutButton.disabled = true;
+
+      try {
+        const { error } = await supabaseClient.auth.signOut();
+
+        if (error) throw error;
+
+        state = null;
+        timer = null;
+        showAuthScreen();
+      } catch (error) {
+        alert(error.message || "Could not sign out.");
+      } finally {
+        logoutButton.disabled = false;
+      }
+    });
+  }
+
+  if (!state) return;
+
+  const years = new Set([
+    new Date().getFullYear(),
+    ...state.sessions.map(s => Number(s.date.slice(0, 4)))
+  ]);
+
+  $("year").innerHTML = [...years]
+    .sort((a, b) => b - a)
+    .map(y => `<option>${y}</option>`)
+    .join("");
+
+  $("year").value = new Date().getFullYear();
+
+  renderAll();
 }
 
-boot();
+supabaseClient.auth.onAuthStateChange((event, session) => {
+  if (event === "SIGNED_OUT" || !session) {
+    state = null;
+    timer = null;
+    showAuthScreen();
+  }
+});
+
+boot().catch(fail);
 
 setInterval(()=>{
  if(state)refresh().catch(fail);
