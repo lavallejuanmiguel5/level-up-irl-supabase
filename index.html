@@ -1415,9 +1415,18 @@ function showAuthScreen(initialMode = "signin") {
     } catch (error) {
       showMessage(error.message || "Authentication failed.");
 
+    
     } finally {
       submit.disabled = false;
-      updateScreen();
+
+      if (mode === "reset") {
+        submit.textContent = "SEND RESET LINK";
+      } else if (mode === "recovery") {
+        submit.textContent = "UPDATE PASSWORD";
+      } else {
+        submit.textContent =
+          mode === "signin" ? "SIGN IN" : "CREATE ACCOUNT";
+      }
     }
   };
 
