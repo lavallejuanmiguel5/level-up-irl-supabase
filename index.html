@@ -319,6 +319,7 @@ async function rpc(name, ...args) {
     startTimerServer: "startTimerServer",
     pauseTimerServer: "pauseTimerServer",
     resetTimerServer: "resetTimerServer",
+    switchTimerSkill: "switchTimerSkill",
     completeFocus: "completeFocus",
     completeBreakServer: "completeBreakServer",
     saveSkill: "saveSkill",
@@ -343,6 +344,7 @@ async function rpc(name, ...args) {
 
   switch (name) {
     case "startTimerServer":
+    case "switchTimerSkill":
       payload.skillId = args[0] || null;
       break;
 
@@ -400,7 +402,8 @@ async function rpc(name, ...args) {
   if (
     name === "startTimerServer" ||
     name === "pauseTimerServer" ||
-    name === "resetTimerServer"
+    name === "resetTimerServer" ||
+    name === "switchTimerSkill"
   ) {
     return data;
   }
@@ -432,7 +435,6 @@ async function rpc(name, ...args) {
 
   return refreshed;
 }
-
 
 function fail(e){
  const message=e&&e.message?e.message:String(e);
@@ -641,21 +643,25 @@ function renderTimer(){
 let finishing = false;
 
 
+
 $("activeSkill").onchange = async () => {
   if (!timer || !state) return;
 
   const selectedSkillId = $("activeSkill").value;
+  const previousSkillId = timer.skillId;
 
-  if (!selectedSkillId || selectedSkillId === timer.skillId) {
+  if (!selectedSkillId || selectedSkillId === previousSkillId) {
     return;
   }
 
   if (timer.status === "running") {
-    $("activeSkill").value = timer.skillId;
+    $("activeSkill").value = previousSkillId || "";
+
     toast(
-      "Pause timer first",
+      "PAUSE TIMER FIRST",
       "Pause your current session before switching skills."
     );
+
     return;
   }
 
@@ -663,27 +669,25 @@ $("activeSkill").onchange = async () => {
     clearInterval(ticker);
     stopAlarm();
 
-    const result = await rpc("resetTimerServer");
+    const result = await rpc(
+      "switchTimerSkill",
+      selectedSkillId
+    );
 
-    timer = {
-      ...result.timer,
-      skillId: selectedSkillId,
-      type: "focus",
-      status: "idle",
-      remaining: state.settings.focus * 60,
-      endAt: null
-    };
+    timer = result.timer;
 
     renderTimer();
 
+    const selectedSkill = skill(selectedSkillId);
+
     toast(
       "SKILL SWITCHED",
-      skill(selectedSkillId).name + " selected. Timer reset!"
+      selectedSkill.name + " selected. Timer reset!"
     );
 
   } catch (error) {
+    $("activeSkill").value = previousSkillId || "";
     fail(error);
-    $("activeSkill").value = timer.skillId;
   }
 };
 
