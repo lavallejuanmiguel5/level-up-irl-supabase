@@ -295,7 +295,7 @@ th{color:var(--muted)}
 const SUPABASE_URL = "https://ddugqhsiydjwctqklkbq.supabase.co";
 
 // Replace this placeholder with your Supabase Publishable key.
-const SUPABASE_PUBLISHABLE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_gLL-fPoFiCYGyZGe7gJ79Q_FEkfkUHv";
 
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
@@ -1098,9 +1098,12 @@ function closeModal(){$("modal").classList.remove("open")}
 $("modal").onclick=e=>{if(e.target===$("modal"))closeModal()};
 
 
-/* ---------- AUTHENTICATION & BOOT ---------- */
 
-function showAuthScreen() {
+/* ---------- AUTHENTICATION, PASSWORD RECOVERY & BOOT ---------- */
+
+let passwordRecoveryActive = false;
+
+function showAuthScreen(initialMode = "signin") {
   let panel = document.getElementById("authScreen");
 
   if (!panel) {
@@ -1149,44 +1152,52 @@ function showAuthScreen() {
         "></div>
 
         <form id="authForm">
-          <label style="display:block;margin-bottom:7px">EMAIL</label>
-          <input
-            id="authEmail"
-            type="email"
-            required
-            autocomplete="email"
-            placeholder="you@example.com"
-            style="
-              box-sizing:border-box;
-              width:100%;
-              padding:13px;
-              margin-bottom:17px;
-              border-radius:9px;
-              border:1px solid #46415f;
-              background:#0e0e19;
-              color:white;
-            "
-          >
+          <div id="authEmailGroup">
+            <label style="display:block;margin-bottom:7px">EMAIL</label>
+            <input
+              id="authEmail"
+              type="email"
+              required
+              autocomplete="email"
+              placeholder="you@example.com"
+              style="
+                box-sizing:border-box;
+                width:100%;
+                padding:13px;
+                margin-bottom:17px;
+                border-radius:9px;
+                border:1px solid #46415f;
+                background:#0e0e19;
+                color:white;
+              "
+            >
+          </div>
 
-          <label style="display:block;margin-bottom:7px">PASSWORD</label>
-          <input
-            id="authPassword"
-            type="password"
-            required
-            minlength="6"
-            autocomplete="current-password"
-            placeholder="At least 6 characters"
-            style="
-              box-sizing:border-box;
-              width:100%;
-              padding:13px;
-              margin-bottom:20px;
-              border-radius:9px;
-              border:1px solid #46415f;
-              background:#0e0e19;
-              color:white;
-            "
-          >
+          <div id="authPasswordGroup">
+            <label id="authPasswordLabel"
+              style="display:block;margin-bottom:7px">
+              PASSWORD
+            </label>
+
+            <input
+              id="authPassword"
+              type="password"
+              required
+              minlength="6"
+              autocomplete="current-password"
+              placeholder="At least 6 characters"
+              style="
+                box-sizing:border-box;
+                width:100%;
+                padding:13px;
+                margin-bottom:20px;
+                border-radius:9px;
+                border:1px solid #46415f;
+                background:#0e0e19;
+                color:white;
+              "
+            >
+          </div>
 
           <button
             id="authSubmit"
@@ -1205,12 +1216,27 @@ function showAuthScreen() {
         </form>
 
         <button
+          id="authForgot"
+          type="button"
+          style="
+            display:block;
+            width:100%;
+            margin-top:14px;
+            padding:8px;
+            border:0;
+            background:transparent;
+            color:#b9a4ff;
+            cursor:pointer;
+          "
+        >Forgot password?</button>
+
+        <button
           id="authToggle"
           type="button"
           style="
             display:block;
             width:100%;
-            margin-top:18px;
+            margin-top:8px;
             padding:10px;
             border:0;
             background:transparent;
@@ -1226,50 +1252,142 @@ function showAuthScreen() {
 
   panel.style.display = "flex";
 
-  let mode = "signin";
-
   const form = document.getElementById("authForm");
   const toggle = document.getElementById("authToggle");
   const submit = document.getElementById("authSubmit");
   const message = document.getElementById("authMessage");
+  const emailGroup = document.getElementById("authEmailGroup");
+  const passwordGroup = document.getElementById("authPasswordGroup");
+  const passwordLabel = document.getElementById("authPasswordLabel");
+  const passwordInput = document.getElementById("authPassword");
+  const forgot = document.getElementById("authForgot");
 
-  function showMessage(text) {
+  let mode = initialMode;
+
+  function showMessage(text, success = false) {
     message.textContent = text;
     message.style.display = "block";
+    message.style.border = success
+      ? "1px solid #55df9c"
+      : "1px solid #ff657c";
+  }
+
+  function updateScreen() {
+    message.style.display = "none";
+
+    if (mode === "recovery") {
+      emailGroup.style.display = "none";
+      passwordGroup.style.display = "block";
+      passwordLabel.textContent = "NEW PASSWORD";
+      passwordInput.placeholder = "Enter your new password";
+      passwordInput.autocomplete = "new-password";
+      submit.textContent = "UPDATE PASSWORD";
+      forgot.style.display = "none";
+      toggle.textContent = "Back to sign in";
+
+    } else if (mode === "reset") {
+      emailGroup.style.display = "block";
+      passwordGroup.style.display = "none";
+      submit.textContent = "SEND RESET LINK";
+      forgot.style.display = "none";
+      toggle.textContent = "Back to sign in";
+
+    } else {
+      emailGroup.style.display = "block";
+      passwordGroup.style.display = "block";
+      passwordLabel.textContent = "PASSWORD";
+      passwordInput.placeholder = "At least 6 characters";
+      passwordInput.autocomplete =
+        mode === "signin" ? "current-password" : "new-password";
+
+      submit.textContent =
+        mode === "signin" ? "SIGN IN" : "CREATE ACCOUNT";
+
+      forgot.style.display =
+        mode === "signin" ? "block" : "none";
+
+      toggle.textContent =
+        mode === "signin"
+          ? "New player? Create an account"
+          : "Already registered? Sign in";
+    }
   }
 
   toggle.onclick = () => {
-    mode = mode === "signin" ? "signup" : "signin";
+    if (mode === "recovery" || mode === "reset") {
+      mode = "signin";
+    } else {
+      mode = mode === "signin" ? "signup" : "signin";
+    }
 
-    submit.textContent =
-      mode === "signin" ? "SIGN IN" : "CREATE ACCOUNT";
+    passwordInput.value = "";
+    updateScreen();
+  };
 
-    toggle.textContent =
-      mode === "signin"
-        ? "New player? Create an account"
-        : "Already registered? Sign in";
-
-    document.getElementById("authPassword").autocomplete =
-      mode === "signin" ? "current-password" : "new-password";
-
-    message.style.display = "none";
+  forgot.onclick = () => {
+    mode = "reset";
+    passwordInput.value = "";
+    updateScreen();
+    showMessage("Enter your email address and we'll send you a password reset link.", true);
   };
 
   form.onsubmit = async (event) => {
     event.preventDefault();
 
     const email = document.getElementById("authEmail").value.trim();
-    const password = document.getElementById("authPassword").value;
+    const password = passwordInput.value;
 
     submit.disabled = true;
     submit.textContent = "PLEASE WAIT...";
 
     try {
-      if (mode === "signup") {
-        const { data, error } = await supabaseClient.auth.signUp({
-          email,
-          password,
-        });
+      if (mode === "reset") {
+        const { error } =
+          await supabaseClient.auth.resetPasswordForEmail(email, {
+            redirectTo:
+              "https://lavallejuanmiguel5.github.io/level-up-irl-supabase/"
+          });
+
+        if (error) throw error;
+
+        showMessage(
+          "Password reset email sent! Open the link in your email to choose a new password.",
+          true
+        );
+
+      } else if (mode === "recovery") {
+        const { error } =
+          await supabaseClient.auth.updateUser({
+            password
+          });
+
+        if (error) throw error;
+
+        passwordRecoveryActive = false;
+
+        showMessage(
+          "Your password has been updated successfully!",
+          true
+        );
+
+        window.history.replaceState(
+          null,
+          document.title,
+          window.location.pathname
+        );
+
+        await boot();
+
+      } else if (mode === "signup") {
+        const { data, error } =
+          await supabaseClient.auth.signUp({
+            email,
+            password,
+            options: {
+              emailRedirectTo:
+                "https://lavallejuanmiguel5.github.io/level-up-irl-supabase/"
+            }
+          });
 
         if (error) throw error;
 
@@ -1277,27 +1395,33 @@ function showAuthScreen() {
           await boot();
         } else {
           showMessage(
-            "Account created! Check your email for the confirmation link, then return here to sign in."
+            "Account created! Check your email for the confirmation link, then return here to sign in.",
+            true
           );
         }
+
       } else {
-        const { error } = await supabaseClient.auth.signInWithPassword({
-          email,
-          password,
-        });
+        const { error } =
+          await supabaseClient.auth.signInWithPassword({
+            email,
+            password
+          });
 
         if (error) throw error;
 
         await boot();
       }
+
     } catch (error) {
       showMessage(error.message || "Authentication failed.");
+
     } finally {
       submit.disabled = false;
-      submit.textContent =
-        mode === "signin" ? "SIGN IN" : "CREATE ACCOUNT";
+      updateScreen();
     }
   };
+
+  updateScreen();
 }
 
 async function boot() {
@@ -1305,13 +1429,18 @@ async function boot() {
 
   const {
     data: { session },
-    error,
+    error
   } = await supabaseClient.auth.getSession();
 
   if (error) throw error;
 
+  if (passwordRecoveryActive) {
+    showAuthScreen("recovery");
+    return;
+  }
+
   if (!session) {
-    showAuthScreen();
+    showAuthScreen("signin");
     return;
   }
 
@@ -1322,8 +1451,7 @@ async function boot() {
   }
 
   await refresh();
-  
-  // Add account logout control.
+
   let logoutButton = document.getElementById("levelUpLogout");
 
   if (!logoutButton) {
@@ -1332,17 +1460,17 @@ async function boot() {
     logoutButton.textContent = "SIGN OUT";
 
     logoutButton.style.cssText = `
-      position: fixed;
-      top: 14px;
-      right: 14px;
-      z-index: 9999;
-      padding: 9px 14px;
-      border: 1px solid #554b78;
-      border-radius: 8px;
-      background: #201b32;
-      color: #ddd0ff;
-      font-weight: bold;
-      cursor: pointer;
+      position:fixed;
+      top:14px;
+      right:14px;
+      z-index:9999;
+      padding:9px 14px;
+      border:1px solid #554b78;
+      border-radius:8px;
+      background:#201b32;
+      color:#ddd0ff;
+      font-weight:bold;
+      cursor:pointer;
     `;
 
     document.body.appendChild(logoutButton);
@@ -1357,9 +1485,11 @@ async function boot() {
 
         state = null;
         timer = null;
-        showAuthScreen();
+        showAuthScreen("signin");
+
       } catch (error) {
         alert(error.message || "Could not sign out.");
+
       } finally {
         logoutButton.disabled = false;
       }
@@ -1384,10 +1514,16 @@ async function boot() {
 }
 
 supabaseClient.auth.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY") {
+    passwordRecoveryActive = true;
+    showAuthScreen("recovery");
+    return;
+  }
+
   if (event === "SIGNED_OUT" || !session) {
     state = null;
     timer = null;
-    showAuthScreen();
+    showAuthScreen("signin");
   }
 });
 
