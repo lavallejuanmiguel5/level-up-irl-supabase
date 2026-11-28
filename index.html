@@ -1325,10 +1325,16 @@ function showAuthScreen(initialMode = "signin") {
   };
 
   forgot.onclick = () => {
+    alert("Forgot password button is working!");
+
     mode = "reset";
     passwordInput.value = "";
     updateScreen();
-    showMessage("Enter your email address and we'll send you a password reset link.", true);
+
+    showMessage(
+      "Enter your email address and we'll send you a password reset link.",
+      true
+    );
   };
 
   form.onsubmit = async (event) => {
